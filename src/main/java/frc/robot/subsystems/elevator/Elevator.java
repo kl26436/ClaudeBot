@@ -43,6 +43,7 @@ public class Elevator extends SubsystemBase {
     private final Alert lostAlert = new Alert(
             "Elevator lost its position: lower it by hand, then restart the robot code", AlertType.kError);
     private boolean startDecided = false;
+    private boolean homedWithoutSwitch = false;
 
     private State state = State.UNHOMED;
     private double goalIn = 0;
@@ -75,6 +76,11 @@ public class Elevator extends SubsystemBase {
 
     public boolean isHomed() {
         return state == State.HOMED;
+    }
+
+    /** False once homing has had to find the bottom by stalling, without the switch closing. */
+    public boolean homeSwitchSeen() {
+        return !homedWithoutSwitch;
     }
 
     /** Forget the zero and run the homing routine again on the next enabled cycle. */
@@ -149,6 +155,7 @@ public class Elevator extends SubsystemBase {
         boolean timedOut = now - homingStartS >= ElevatorK.HOME_TIMEOUT_S;
         if (timedOut && !Double.isNaN(stalledSinceS) && now - stalledSinceS >= STALL_TIME_S) {
             homeSwitchAlert.set(true);
+            homedWithoutSwitch = true;
             finishHoming();
             return;
         }

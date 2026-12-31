@@ -70,6 +70,11 @@ public class CoralRollers extends SubsystemBase {
         return sensor.believedPresent();
     }
 
+    /** Measured roller speed, positive inward. */
+    public double velocityRps() {
+        return inputs.velocityRps;
+    }
+
     public boolean isEjecting() {
         return mode == Mode.EJECT;
     }

@@ -1,7 +1,10 @@
 package frc.robot.subsystems.vision;
 
+import edu.wpi.first.math.filter.Debouncer;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
+import edu.wpi.first.wpilibj.Alert;
+import edu.wpi.first.wpilibj.Alert.AlertType;
 import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.RobotState;
@@ -36,12 +39,17 @@ public class Vision extends SubsystemBase {
      */
     static final double MIN_HEIGHT_PX = 8;
 
+    /** The camera may miss this much before it is called unplugged. */
+    static final double NOT_ANSWERING_S = 1.0;
+
     private static final String FAR = "fix too far from the estimate";
 
     private final VisionIO io;
     private final SwerveSubsystem drive;
     private final CameraModel cam = CameraModel.limelight4();
     private final VisionIOInputsAutoLogged inputs = new VisionIOInputsAutoLogged();
+    private final Debouncer notAnswering = new Debouncer(NOT_ANSWERING_S);
+    private final Alert cameraAlert = new Alert("Camera not answering: check its cable", AlertType.kError);
     private Optional<Integer> targetFace = Optional.empty();
     private Optional<Translation2d> lastFix = Optional.empty();
     /** How far, and which way, the far fixes of the present run put the robot from its estimate. */
@@ -89,6 +97,16 @@ public class Vision extends SubsystemBase {
         return now - farSinceS >= FAR_AGREE_S;
     }
 
+    /** True while the camera is running and its cable is in. It says nothing about the picture. */
+    public boolean cameraConnected() {
+        return inputs.connected;
+    }
+
+    /** Release the alert so a discarded camera does not leave it raised. */
+    public void close() {
+        cameraAlert.close();
+    }
+
     /** The last fix applied for the current target face. */
     public Optional<Translation2d> lastFix() {
         return lastFix;
@@ -98,6 +116,7 @@ public class Vision extends SubsystemBase {
     public void periodic() {
         io.updateInputs(inputs);
         Logger.processInputs("Vision", inputs);
+        cameraAlert.set(notAnswering.calculate(!inputs.connected));
 
         boolean far = farOffset != null;
         String rejected = evaluate();

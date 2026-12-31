@@ -16,11 +16,17 @@ public class VisionIOSim implements VisionIO {
 
     private final Supplier<Pose2d> truePose;
     private final CameraModel cam;
+    private volatile boolean connected = true;
     private final Random rng = new Random(4206);
 
     public VisionIOSim(Supplier<Pose2d> truePose, CameraModel cam) {
         this.truePose = truePose;
         this.cam = cam;
+    }
+
+    /** Plug the camera's cable in or pull it out. */
+    public void setConnected(boolean connected) {
+        this.connected = connected;
     }
 
     @Override
@@ -33,8 +39,8 @@ public class VisionIOSim implements VisionIO {
                 best = seen;
             }
         }
-        in.connected = true;
-        in.hasTarget = best.isPresent();
+        in.connected = connected;
+        in.hasTarget = connected && best.isPresent();
         in.tagId = best.map(TagObservation::tagId).orElse(-1);
         in.txDeg = best.map(TagObservation::txDeg).orElse(0.0);
         in.heightPx = best.map(TagObservation::heightPx).orElse(0.0);

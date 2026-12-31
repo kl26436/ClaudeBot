@@ -3,6 +3,7 @@ package frc.robot;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
@@ -11,6 +12,7 @@ import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.autos.AutoChooser;
 import frc.robot.commands.ClimbCommands;
+import frc.robot.commands.PitCheck;
 import frc.robot.commands.ScoreCommands;
 import frc.robot.config.Ports;
 import frc.robot.config.RobotConstants;
@@ -73,6 +75,7 @@ public class RobotContainer {
     private final Superstructure superstructure;
     private final Climber climber;
     private final Vision vision;
+    private final VisionIOSim visionSim;
     private final SimulatedRobot sim;
     private final AutoChooser autoChooser;
     private final List<AutoCloseable> closeables = new ArrayList<>();
@@ -92,6 +95,7 @@ public class RobotContainer {
         CoralRollersIOSim coralSim = null;
         AlgaeClawIOSim clawSim = null;
         ClimberIOSim climberSim = null;
+        VisionIOSim cameraSim = null;
 
         switch (RobotConstants.currentMode()) {
             case REAL -> {
@@ -117,7 +121,8 @@ public class RobotContainer {
                 coralIo = coralSim;
                 clawIo = clawSim;
                 climberIo = climberSim;
-                visionIo = new VisionIOSim(driveSim::truePose, CameraModel.limelight4());
+                cameraSim = new VisionIOSim(driveSim::truePose, CameraModel.limelight4());
+                visionIo = cameraSim;
             }
             default -> {
                 // Replay: inputs come from the log.
@@ -147,6 +152,7 @@ public class RobotContainer {
         superstructure.setClimbLock(climber::committed);
         wrist.setHoldOnMotor(climber::committed);
         vision = new Vision(visionIo, drive);
+        visionSim = cameraSim;
         sim = driveSim == null
                 ? null
                 : new SimulatedRobot(
@@ -169,8 +175,16 @@ public class RobotContainer {
 
     /** The driver controls table of the design, one line per row. */
     private void bindControls() {
+        // In the Driver Station's Test mode only the pit check moves anything.
+        Trigger match = new Trigger(() -> !DriverStation.isTest());
+        controller.a().and(DriverStation::isTestEnabled).whileTrue(new PitCheck(this));
+
         // Left stick drives field-relative from the driver's side of the field; right stick turns.
         drive.setDefaultCommand(drive.run(() -> {
+            if (DriverStation.isTest()) {
+                drive.stopDriving();
+                return;
+            }
             double sign = allianceOrBlue() == Alliance.Red ? -1 : 1;
             double x = shape(-controller.getLeftY()) * sign;
             double y = shape(-controller.getLeftX()) * sign;
@@ -178,13 +192,13 @@ public class RobotContainer {
             drive.setTeleopInput(x, y, omega);
         }));
 
-        controller.y().onTrue(Commands.runOnce(() -> RobotState.get().selectLevel(Wanted.L4)));
-        controller.x().onTrue(Commands.runOnce(() -> RobotState.get().selectLevel(Wanted.L3)));
-        controller.b().onTrue(Commands.runOnce(() -> RobotState.get().selectLevel(Wanted.L2)));
-        controller.a().onTrue(Commands.runOnce(() -> RobotState.get().selectLevel(Wanted.L1)));
+        controller.y().and(match).onTrue(Commands.runOnce(() -> RobotState.get().selectLevel(Wanted.L4)));
+        controller.x().and(match).onTrue(Commands.runOnce(() -> RobotState.get().selectLevel(Wanted.L3)));
+        controller.b().and(match).onTrue(Commands.runOnce(() -> RobotState.get().selectLevel(Wanted.L2)));
+        controller.a().and(match).onTrue(Commands.runOnce(() -> RobotState.get().selectLevel(Wanted.L1)));
 
         // Once the funnel is open for the climb the mechanism stays put, so these do nothing.
-        Trigger playing = new Trigger(() -> !climber.committed());
+        Trigger playing = match.and(() -> !climber.committed());
         controller.rightTrigger().and(playing).whileTrue(scoreOnNearestFace(false));
         controller.leftTrigger().and(playing).whileTrue(scoreOnNearestFace(true));
         controller.rightBumper().and(playing).whileTrue(ScoreCommands.stationPickup(
@@ -196,11 +210,11 @@ public class RobotContainer {
                 this, () -> Reef.nearestFace(allianceOrBlue(), drive.pose().getTranslation())));
         controller.povUp().and(playing).onTrue(ScoreCommands.netScore(this));
         controller.povDown().and(playing).onTrue(ScoreCommands.processorScore(this));
-        controller.povRight().and(() -> ClimbCommands.available(this)).whileTrue(ClimbCommands.climb(this));
-        controller.povLeft().and(climber::committed).whileTrue(ClimbCommands.lowerFork(this));
+        controller.povRight().and(match).and(() -> ClimbCommands.available(this)).whileTrue(ClimbCommands.climb(this));
+        controller.povLeft().and(match).and(climber::committed).whileTrue(ClimbCommands.lowerFork(this));
         SmartDashboard.putData("Climber/Pit reset", ClimbCommands.pitReset(this));
         controller.back().onTrue(Commands.runOnce(() -> superstructure.setWanted(Wanted.STOW), superstructure, drive));
-        controller.start().onTrue(Commands.runOnce(this::resetHeading));
+        controller.start().and(match).onTrue(Commands.runOnce(this::resetHeading));
     }
 
     private Command scoreOnNearestFace(boolean left) {
@@ -262,6 +276,11 @@ public class RobotContainer {
         return autoChooser;
     }
 
+    /** The simulated camera, or null outside simulation. */
+    public VisionIOSim simCamera() {
+        return visionSim;
+    }
+
     /** The simulated world, or null outside simulation. */
     public SimulatedRobot sim() {
         return sim;
@@ -275,6 +294,7 @@ public class RobotContainer {
         coral.close();
         claw.close();
         climber.close();
+        vision.close();
         for (var c : closeables) {
             try {
                 c.close();

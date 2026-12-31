@@ -5,6 +5,7 @@ import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
+import edu.wpi.first.math.kinematics.SwerveModuleState;
 import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.RobotState;
@@ -87,6 +88,16 @@ public class SwerveSubsystem extends SubsystemBase {
         return wanted == Wanted.DRIVE_TO_POINT
                 && distanceToTargetM() <= AT_TARGET_M
                 && Math.abs(inputs.pose.getRotation().minus(target.getRotation()).getDegrees()) <= AT_TARGET_DEG;
+    }
+
+    /** What each wheel is doing, in {@link TunerConstants#modules()} order. */
+    public SwerveModuleState[] moduleStates() {
+        return inputs.moduleStates;
+    }
+
+    /** What each wheel was asked to do, in the same order. */
+    public SwerveModuleState[] moduleTargets() {
+        return inputs.moduleTargets;
     }
 
     public double distanceToTargetM() {

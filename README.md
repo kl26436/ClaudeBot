@@ -87,6 +87,23 @@ up, and each test class runs in its own JVM. Run one class with
 On Windows, VS Code's Java extension can hold files under `build/` open and make Gradle fail with
 "Unable to delete directory". Close the editor or run Gradle with a different build directory.
 
+## Check everything in the pit
+
+One person can check the whole robot between matches without driving it. Put it on blocks with all four wheels
+off the ground and about 10 ft clear above, pull any ball out of the claw, and stand back.
+
+1. In the Driver Station, choose **Test**, then Enable.
+2. Hold **A**. Watch `Pit check/Now` on the dashboard: it says what the robot is doing, and asks for a coral near the end.
+3. Keep holding until `Pit check/Result` says `READY TO PLAY` or `NOT READY`. `Pit check/Problems` lists what to fix.
+
+Letting go of A stops the wheels and folds the arm away. In Test mode no other button moves the robot. If a
+device is silent, or the elevator or wrist does not know where it is, nothing is moved at all.
+
+It checks every CAN device, the camera's connection, the battery, all four wheels in three directions, the arm at
+both ends of its travel, the claw and coral rollers, and the coral sensor. **It does not check** the climber's
+motion (that would open the funnel), what the camera can see, whether the rear claw roller turns, bumpers, or
+anything a wrench finds. The limits it uses are marked `PLACEHOLDER(tuning)` in `commands/PitCheck.java`.
+
 ## Set up the robot
 
 - **CAN:** IDs and ports in [docs/wiring.md](docs/wiring.md). Name the CANivore `canivore`.
@@ -119,7 +136,7 @@ selection or the alliance changes.
 | --- | --- |
 | `config/` | `Ports` (every CAN ID and port), `RobotConstants` (dimensions, ratios), `Setpoints`, `KeepOut` |
 | `subsystems/` | One folder per mechanism (IO interface, TalonFX class, simulation subclass, subsystem), plus `Superstructure` and its pure planner |
-| `commands/` | Scoring and pickup moves shared by teleop and autos, and the start-up device check |
+| `commands/` | Scoring and pickup moves shared by teleop and autos, the start-up device check, and the pit check |
 | `autos/` | The auto list, chooser and factory |
 | `field/` | Reef, station, barge and start poses for both alliances |
 | `sim/` | The simulated robot and the score judge |

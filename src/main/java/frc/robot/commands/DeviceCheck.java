@@ -62,6 +62,17 @@ public final class DeviceCheck {
         return missing;
     }
 
+    /** Names of the CAN devices that are silent at this instant, without waiting for them. */
+    public static synchronized List<String> silentNow() {
+        List<String> silent = new ArrayList<>();
+        for (Ports.Device d : Ports.all()) {
+            if (!d.kind().equals("PDH") && !PROBES.computeIfAbsent(d, DeviceCheck::probe).isConnected()) {
+                silent.add(d.name());
+            }
+        }
+        return silent;
+    }
+
     private static boolean pdhAnswers(Ports.Device d) {
         try {
             if (pdh == null) {
